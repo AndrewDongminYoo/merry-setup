@@ -42,3 +42,6 @@ jobs:
 
       - name: Run Trunk checks
         run: '"$TRUNK_PATH" check --all --no-progress --no-fix'
+        env:
+          # pinact upgrade lists action tags through the GitHub API; unauthenticated calls share a 60/h limit per runner IP.
+          GITHUB_TOKEN: ${{ github.token }}
