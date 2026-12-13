@@ -38,6 +38,9 @@ STRATEGY: none | dart | flutter | melos | very-good
 ADAPTER:  none | bashrc | github
 ```
 
+Run `merry-setup setup --help`, `merry-setup resolve --help`, or `merry-setup bootstrap --help` for required flags, command options, and a complete example.
+Each command also accepts `-h`.
+
 `setup` performs the full flow above.
 `resolve` validates the same Action-exposed setup options and prints a normalized line-oriented plan without downloading an SDK archive, extracting files, changing `MERRY_SETUP_HOME`, or persisting environment state.
 It reads only official release metadata.
