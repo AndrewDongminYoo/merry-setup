@@ -19,6 +19,66 @@ assert_nonzero
 assert_stderr_contains "Unknown command: frobnicate"
 pass "unknown command"
 
+for command_name in curl dart flutter npm tar trunk uname unzip; do
+  create_recording_stub "${command_name}"
+done
+export GITHUB_ENV="${TEST_ROOT}/github-env" GITHUB_PATH="${TEST_ROOT}/github-path"
+printf 'KEEP_ENV=1\n' >"${GITHUB_ENV}"
+printf '/keep/path\n' >"${GITHUB_PATH}"
+printf '# existing bashrc\n' >"${HOME}/.bashrc"
+cp "${GITHUB_ENV}" "${TEST_ROOT}/expected-github-env"
+cp "${GITHUB_PATH}" "${TEST_ROOT}/expected-github-path"
+cp "${HOME}/.bashrc" "${TEST_ROOT}/expected-bashrc"
+
+run_cli --help
+assert_status 0
+for subcommand in setup resolve bootstrap; do
+  assert_stdout_contains "merry-setup ${subcommand} --help"
+done
+
+for subcommand in setup resolve bootstrap; do
+  for help_option in -h --help; do
+    run_cli_in "${TEST_ROOT}/project" "${subcommand}" "${help_option}"
+    assert_status 0
+    assert_stdout_contains "merry-setup ${subcommand} --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER"
+    assert_stdout_contains '--sdk-version'
+    assert_stdout_contains '--project-dir'
+    case "${subcommand}" in
+    setup)
+      assert_stdout_contains '--precache'
+      assert_stdout_contains '--sdk-archive'
+      assert_stdout_contains '--sdk-archive-sha256'
+      assert_stdout_contains 'merry-setup setup --sdk dart --bootstrap none --persist-path none'
+      ;;
+    resolve)
+      assert_stdout_contains '--precache'
+      assert_stdout_excludes '--sdk-archive'
+      assert_stdout_contains 'merry-setup resolve --sdk flutter --bootstrap none --persist-path none'
+      ;;
+    bootstrap)
+      assert_stdout_excludes '--precache'
+      assert_stdout_excludes '--dart-package'
+      assert_stdout_excludes '--sdk-archive'
+      assert_stdout_contains 'merry-setup bootstrap --sdk dart --bootstrap dart --persist-path none'
+      ;;
+    esac
+    [[ ! -s ${TEST_STDERR} ]] || fail "${subcommand} ${help_option} wrote to stderr"
+  done
+  run_cli_in "${TEST_ROOT}/project" "${subcommand}" --bootstrap dart --persist-path github --help
+  assert_status 0
+  run_cli "${subcommand}" --help --unknown
+  assert_nonzero
+  assert_stderr_contains 'Unknown option: --unknown'
+  pass "${subcommand} help prints its own usage and rejects unknown options"
+done
+
+[[ ! -s ${TEST_COMMAND_LOG} ]] || fail "help ran an external command: $(<"${TEST_COMMAND_LOG}")"
+assert_path_absent "${MERRY_SETUP_HOME}"
+assert_file_equals "${TEST_ROOT}/expected-github-env" "${GITHUB_ENV}"
+assert_file_equals "${TEST_ROOT}/expected-github-path" "${GITHUB_PATH}"
+assert_file_equals "${TEST_ROOT}/expected-bashrc" "${HOME}/.bashrc"
+pass "help does not download, install, or persist state"
+
 run_cli setup --bootstrap none --persist-path none --no-merry
 assert_nonzero
 assert_stderr_contains "Option '--sdk' is required."

@@ -44,29 +44,71 @@ die() {
 }
 
 usage() {
+  local command_name="${1:-}"
+  local description example
+
+  case "${command_name}" in
+  '')
+    printf '%s\n' \
+      'Usage:' \
+      '  merry-setup setup --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]' \
+      '  merry-setup resolve --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]' \
+      '  merry-setup bootstrap --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]'
+    ;;
+  bootstrap)
+    description='Use an SDK already on PATH to run project bootstrap.'
+    example='merry-setup bootstrap --sdk dart --bootstrap dart --persist-path none'
+    ;;
+  resolve)
+    description='Read official release metadata and print the setup plan.'
+    example='merry-setup resolve --sdk flutter --bootstrap none --persist-path none'
+    ;;
+  setup)
+    description='Install the SDK, prepare tools, and run project bootstrap.'
+    example='merry-setup setup --sdk dart --bootstrap none --persist-path none'
+    ;;
+  esac
+
+  if [[ -n ${command_name} ]]; then
+    printf '%s\n' "Usage: merry-setup ${command_name} --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]" '' "${description}"
+  fi
   printf '%s\n' \
-    'Usage:' \
-    '  merry-setup setup --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]' \
-    '  merry-setup resolve --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]' \
-    '  merry-setup bootstrap --sdk dart|flutter --bootstrap STRATEGY --persist-path ADAPTER [options]' \
     '' \
     'STRATEGY: none | dart | flutter | melos | very-good' \
     'ADAPTER:  none | bashrc | github' \
     '' \
     'Options:' \
+    '  -h, --help                        show help' \
     '  --sdk-version stable|<exact>       SDK version (default: stable)' \
-    '  --project-dir <path>               project root containing pubspec.yaml (default: current directory)' \
-    '  --no-merry                         skip the default merry activation' \
-    '  --merry-version <constraint>       pub constraint for merry' \
-    '  --dart-package <name>[=<constraint>]  additional global package (repeatable)' \
-    '  --bundle flutterfire               activate flutterfire_cli and install firebase-tools (repeatable)' \
-    '  --firebase-tools-version <exact>   exact firebase-tools version for the flutterfire bundle' \
-    '  --precache <targets>               comma-separated android, web, linux (repeatable; flutter only)' \
-    '  --trunk-path <path>                explicit Trunk launcher' \
-    '  --sdk-archive <path>               local SDK archive transport path (setup only)' \
-    '  --sdk-archive-sha256 <digest>      expected official archive SHA-256 (setup only)' \
+    '  --project-dir <path>               project root containing pubspec.yaml (default: current directory)'
+  if [[ ${command_name} != bootstrap ]]; then
+    printf '%s\n' \
+      '  --no-merry                         skip the default merry activation' \
+      '  --merry-version <constraint>       pub constraint for merry' \
+      '  --dart-package <name>[=<constraint>]  additional global package (repeatable)' \
+      '  --bundle flutterfire               activate flutterfire_cli and install firebase-tools (repeatable)' \
+      '  --firebase-tools-version <exact>   exact firebase-tools version for the flutterfire bundle' \
+      '  --precache <targets>               comma-separated android, web, linux (repeatable; flutter only)'
+  fi
+  if [[ -z ${command_name} || ${command_name} == setup ]]; then
+    printf '%s\n' \
+      '  --trunk-path <path>                explicit Trunk launcher for setup' \
+      '  --sdk-archive <path>               local SDK archive transport path (setup only)' \
+      '  --sdk-archive-sha256 <digest>      expected official archive SHA-256 (setup only)'
+  fi
+  printf '%s\n' \
     '' \
-    'Environment: MERRY_SETUP_HOME (default ~/.merry-setup), PUB_CACHE (override), DEBUG=1 (trace)'
+    'Environment: MERRY_SETUP_HOME (default ~/.merry-setup), PUB_CACHE (override), DEBUG=1 (trace)' \
+    ''
+  if [[ -n ${command_name} ]]; then
+    printf '%s\n' 'Example:' "  ${example}"
+  else
+    printf '%s\n' \
+      'Command help:' \
+      '  merry-setup setup --help' \
+      '  merry-setup resolve --help' \
+      '  merry-setup bootstrap --help'
+  fi
 }
 
 require_option_value() {
@@ -1278,6 +1320,7 @@ run_project_bootstrap() {
 
 main() {
   local command_name=""
+  local show_help=false
   local sdk_family=""
   local sdk_version="stable"
   local bootstrap_strategy=""
@@ -1321,6 +1364,10 @@ main() {
     option_name="$1"
 
     case "${option_name}" in
+    -h | --help)
+      show_help=true
+      shift
+      ;;
     --no-merry)
       merry_enabled="false"
       shift
@@ -1381,6 +1428,11 @@ main() {
       ;;
     esac
   done
+
+  if [[ ${show_help} == true ]]; then
+    usage "${command_name}"
+    return 0
+  fi
 
   [[ -n ${sdk_family} ]] || die "Option '--sdk' is required."
   [[ -n ${bootstrap_strategy} ]] || die "Option '--bootstrap' is required."
